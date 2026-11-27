@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Excel Dashboard – Stage 1</title>
+<style>
+:root{--bg:#eef2f4;--card:#ffffff;--ink:#14232b;--mute:#5a6e78;--accent:#0a7c86;--tint:#dff1f2;--line:#d3dde2;--vsize:clamp(1.25rem,min(6.2vw,9vh),2rem);color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--bg:#0e171c;--card:#172329;--ink:#eaf3f5;--mute:#92a9b3;--accent:#3fc1cc;--tint:#1d3a40;--line:#27383f}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:16px/1.3 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding-top:env(safe-area-inset-top,0)}
+header{padding:14px 18px;font-weight:700;font-size:1.2rem;background:var(--card);border-bottom:1px solid var(--line)}
+main{flex:1;min-height:0;overflow:auto;padding:24px 18px 30px}
+.flow{display:flex;flex-direction:column;gap:30px;max-width:520px;margin:0 auto}
+.pair{display:flex;gap:30px}
+.pair.rev{flex-direction:row-reverse}
+.card{position:relative;container-type:size;flex:0 0 calc(50% - 15px);height:clamp(112px,30vw,140px);padding:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;justify-content:space-between}
+.label{font-size:.95rem;font-weight:600;color:var(--mute)}
+/* every value uses the same size (--vsize), chosen so the longest value, 2,750,000, fits in both portrait and landscape */
+.value{font-size:var(--vsize);line-height:1.15;white-space:nowrap;font-weight:700;font-variant-numeric:tabular-nums}
+.arr{position:absolute;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:15px;line-height:1;z-index:1}
+.in-n{right:-28px;top:calc(50% - 13px)}
+.in-r{left:-28px;top:calc(50% - 13px);transform:rotate(180deg)}
+.out{bottom:-28px;left:calc(50% - 13px);transform:rotate(90deg)}
+nav{display:flex;overflow-x:auto;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0)}
+nav button{flex:0 0 auto;padding:14px 22px;border:0;border-top:3px solid transparent;background:none;color:var(--mute);font:inherit;font-weight:600;cursor:pointer}
+nav button.on{color:var(--accent);border-top-color:var(--accent);background:var(--tint)}
+nav button:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+/* Landscape on a phone: same snake flow, running horizontally */
+@media (orientation:landscape) and (max-height:520px){
+  header{padding:6px 18px;font-size:1rem}
+  nav button{padding:9px 22px}
+  main{overflow-x:auto;overflow-y:hidden;padding:10px 18px}
+  .flow{flex-direction:row;height:100%;max-width:none;margin:0;width:max-content}
+  .pair,.pair.rev{flex-direction:column;width:min(290px,42vw)}
+  .pair.rev{flex-direction:column-reverse}
+  .card{flex:1 1 0;height:auto;min-height:0;padding:8px 12px}
+  .label{font-size:.85rem}
+  .in-n{right:auto;top:auto;bottom:-28px;left:calc(50% - 13px);transform:rotate(90deg)}
+  .in-r{left:calc(50% - 13px);right:auto;bottom:auto;top:-28px;transform:rotate(-90deg)}
+  .out{bottom:auto;left:auto;right:-28px;top:calc(50% - 13px);transform:none}
+}
+</style>
+</head>
+<body>
+<header id="title"></header>
+<main id="main"><div class="flow" id="flow"></div></main>
+<nav id="tabs" aria-label="Worksheets"></nav>
+
+<script>
+/* ---- DUMMY DATA ----------------------------------------------------------
+   Stage 2 replaces this block: the workbook name and one entry per worksheet
+   (named Excel table) will come from the Excel file instead.
+   Stage 2 also builds the cards from the settings sheet (function + label)
+   and calculates each value from the table.
+   format = how the value is shown: "number" or "percent". Stage 2: this comes
+   from the settings sheet too. For "percent" the value is a whole percentage
+   (12 shows as 12%). */
+const WORKBOOK = {
+  name: "Sales Workbook",
+  sheets: [
+    { name: "Sales", cards: [                 // 6 cards (even count)
+      { id: "C1", label: "Activity 1", value: 1284500, format: "number" },
+      { id: "C2", label: "Activity 2", value: 8421, format: "number" },
+      { id: "C3", label: "Activity 3", value: 12, format: "percent" },
+      { id: "C4", label: "Activity 4", value: 36240, format: "number" },
+      { id: "C5", label: "Activity 5", value: 80, format: "percent" },
+      { id: "C6", label: "Activity 6", value: 4310, format: "number" } ] },
+    { name: "Customers", cards: [             // 5 cards (odd count test)
+      { id: "C1", label: "Activity 1", value: 2043, format: "number" },
+      { id: "C2", label: "Activity 2", value: 318, format: "number" },
+      { id: "C3", label: "Activity 3", value: 76, format: "percent" },
+      { id: "C4", label: "Activity 4", value: 14, format: "percent" },
+      { id: "C5", label: "Activity 5", value: 920, format: "number" } ] },
+    { name: "Products", cards: [              // 4 cards
+      { id: "C1", label: "Activity 1", value: 412, format: "number" },
+      { id: "C2", label: "Activity 2", value: 58, format: "percent" },
+      { id: "C3", label: "Activity 3", value: 1930, format: "number" },
+      { id: "C4", label: "Activity 4", value: 7, format: "percent" } ] },
+    { name: "Targets", cards: [               // 7 cards (odd count test)
+      { id: "C1", label: "Activity 1", value: 500000, format: "number" },
+      { id: "C2", label: "Activity 2", value: 420300, format: "number" },
+      { id: "C3", label: "Activity 3", value: 84, format: "percent" },
+      { id: "C4", label: "Activity 4", value: 12, format: "percent" },
+      { id: "C5", label: "Activity 5", value: 3600, format: "number" },
+      { id: "C6", label: "Activity 6", value: 275, format: "number" },
+      { id: "C7", label: "Activity 7", value: 19, format: "percent" } ] },
+    { name: "Regions", cards: [               // 3 cards
+      { id: "C1", label: "Activity 1", value: 35, format: "percent" },
+      { id: "C2", label: "Activity 2", value: 640, format: "number" },
+      { id: "C3", label: "Activity 3", value: 21, format: "percent" } ] },
+    { name: "Budget", cards: [                // 8 cards
+      { id: "C1", label: "Activity 1", value: 2750000, format: "number" },
+      { id: "C2", label: "Activity 2", value: 1980000, format: "number" },
+      { id: "C3", label: "Activity 3", value: 770000, format: "number" },
+      { id: "C4", label: "Activity 4", value: 62, format: "percent" },
+      { id: "C5", label: "Activity 5", value: 15, format: "percent" },
+      { id: "C6", label: "Activity 6", value: 80, format: "percent" },
+      { id: "C7", label: "Activity 7", value: 330, format: "number" },
+      { id: "C8", label: "Activity 8", value: 1200, format: "number" } ] }
+  ]
+};
+/* ---- END OF DUMMY DATA ---------------------------------------------------- */
+
+let active = 0;
+const $ = id => document.getElementById(id);
+function el(tag, cls, text){
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function arrow(kind){ return el("span", "arr " + kind, "\u2192"); }
+function fmt(c){ return c.format === "percent" ? c.value + "%" : c.value.toLocaleString("en-ZA"); }
+
+function render(){
+  $("title").textContent = WORKBOOK.name;               // header: workbook name only
+  const tabs = $("tabs"); tabs.innerHTML = "";
+  WORKBOOK.sheets.forEach((s, i) => {                   // bottom tabs: one per worksheet
+    const b = el("button", i === active ? "on" : "", s.name);
+    b.onclick = () => { active = i; render(); };
+    tabs.appendChild(b);
+  });
+  const cards = WORKBOOK.sheets[active].cards;
+  const flow = $("flow"); flow.innerHTML = "";
+  for (let p = 0; p * 2 < cards.length; p++){           // snake: odd pairs run in reverse
+    const rev = p % 2 === 1;
+    const pair = el("div", "pair" + (rev ? " rev" : ""));
+    const group = cards.slice(p * 2, p * 2 + 2);
+    group.forEach((c, k) => {
+      const card = el("div", "card");
+      card.dataset.id = c.id;
+      card.appendChild(el("div", "label", c.label));
+      const val = el("div", "value", fmt(c));            // later: click value to drill through to records
+      card.appendChild(val);
+      if (k === 0 && group.length === 2) card.appendChild(arrow(rev ? "in-r" : "in-n"));
+      if (k === 1 && (p + 1) * 2 < cards.length) card.appendChild(arrow("out"));
+      pair.appendChild(card);
+    });
+    flow.appendChild(pair);
+  }
+  $("main").scrollTo(0, 0);
+  const on = tabs.querySelector(".on");
+  if (on) on.scrollIntoView({ inline: "nearest", block: "nearest" });
+}
+render();
+</script>
+</body>
+</html>
